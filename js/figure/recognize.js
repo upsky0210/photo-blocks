@@ -1,4 +1,5 @@
 import { rgbToLab, labToRgb, rgbToHex, kmeans } from '../color.js';
+import { describePerson, mainPerson, personCrop } from './person.js';
 
 const root = new URL('../../vendor/mediapipe/',import.meta.url);
 const next = () => new Promise(r=>setTimeout(r,30));
@@ -98,9 +99,9 @@ export async function recognize(canvas,current,progress,point,cpu=false) {
     worker=await task('ObjectDetector','detector.tflite',{runningMode:'IMAGE',scoreThreshold:.35,maxResults:8},progress,cpu);
     const detections=worker.detect(canvas).detections;worker.close();worker=null;
     const animals=detections.filter(d=>['cat','dog','bird','teddy bear','horse','sheep','cow','elephant','bear','zebra','giraffe'].includes(d.categories[0]?.categoryName));
-    const person=detections.find(d=>d.categories[0]?.categoryName==='person');
+    const person=mainPerson(detections);
     const animal=animals[0];
-    const kind=point?'animal':person&&(!animal||person.categories[0].score>=animal.categories[0].score)?'person':animal?'animal':current.kind;
+    const kind=point?'animal':person&&(!animal||current.kind==='person')?'person':animal?'animal':current.kind;
     if(kind==='animal') {
       if(!animal&&!point) {
         if(!cpu){progress('改用 CPU 確認辨識結果…');return recognize(canvas,current,progress,point,true);}
@@ -125,48 +126,34 @@ export async function recognize(canvas,current,progress,point,cpu=false) {
       return {look:s,note:!['cat','dog','bird'].includes(category)?'已取出毛色，請選最接近的動物種類。':'已辨識小動物；花色可以再調整。'};
     }
     progress('找出頭髮、膚色與衣服…');await next();
+    // 只把主角那一塊交給後面的模型，旁邊的人和背景不會混進來。
+    const crop=person?personCrop(person.boundingBox,canvas.width,canvas.height):{x:0,y:0,w:canvas.width,h:canvas.height};
+    const part=document.createElement('canvas');part.width=crop.w;part.height=crop.h;
+    const pen=part.getContext('2d',{willReadFrequently:true});pen.drawImage(canvas,-crop.x,-crop.y);
+    const pixels=pen.getImageData(0,0,crop.w,crop.h);
     worker=await task('ImageSegmenter','selfie.tflite',{runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:false},progress,cpu);
-    let mask;worker.segment(canvas,r=>{mask=copyMask(r);});worker.close();worker=null;
-    const face=dominant(data,(x,y)=>maskAt(mask,x,y)===3);
-    const hair=dominant(data,(x,y)=>maskAt(mask,x,y)===1);
-    const faceArea=mask.data.reduce((n,c)=>n+(c===3),0)/mask.data.length;
-    const fallback=(!face.length||!hair.length||faceArea<.003)?illustrationColors(data,person?.boundingBox):null;
+    let mask;worker.segment(part,r=>{mask=copyMask(r);});worker.close();worker=null;
+    const area=c=>mask.data.reduce((n,v)=>n+(v===c),0)/mask.data.length;
+    const poor=area(3)<.003||area(1)<.0005,b=person?.boundingBox;
+    const fallback=poor&&b?illustrationColors(pixels,{originX:b.originX-crop.x,originY:b.originY-crop.y,width:b.width,height:b.height}):null;
     // 有些 GPU 不報錯卻回傳空白區域；仍要用 CPU 再確認，不能直接留預設造型。
-    if(!cpu&&!fallback&&(!face.length||!hair.length||faceArea<.003)){
+    if(!cpu&&!fallback&&poor){
       progress('改用 CPU 確認人物顏色…');return recognize(canvas,current,progress,point,true);
     }
-    if(!face.length&&!fallback)return null;
-    s.kind='person';if(face.length)s.skin=face[0].hex;if(hair.length)s.hair=hair[0].hex;
+    if(area(3)<.0005&&!fallback)return null;
+    s.kind='person';
     progress('辨識肩膀、腰與手腳…');await next();
     let landmarks;
     for(const useCPU of cpu?[true]:[false,true]) {
       try {
         worker=await task('PoseLandmarker','pose.task',{runningMode:'IMAGE',numPoses:1},progress,useCPU);
-        landmarks=worker.detect(canvas).landmarks[0];if(landmarks)break;
+        landmarks=worker.detect(part).landmarks[0];if(landmarks)break;
       } catch(error) {progress('姿勢不完整，保留已取出的顏色…');}
       finally {worker?.close();worker=null;}
     }
-    const valid=i=>landmarks&&landmarks[i].visibility>.45;
-    const hip=valid(23)&&valid(24)?(landmarks[23].y+landmarks[24].y)/2:.62;
-    const shoulder=valid(11)&&valid(12)?(landmarks[11].y+landmarks[12].y)/2:.36;
-    const top=dominant(data,(x,y)=>maskAt(mask,x,y)===4&&y<hip);
-    const pants=dominant(data,(x,y)=>maskAt(mask,x,y)===4&&y>=hip);
-    if(top.length)s.top=top[0].hex;
     // 半身照不能用衣服底端、背景或上次的裙褲來猜下半身。
     const fullBody=visibleLowerBody(landmarks);
-    s.bottom='pants';s.pants='#161616';
-    if(fullBody&&pants.length)s.pants=pants[0].hex;
-    let lowHair=0,allHair=0;for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++)if(mask.data[y*mask.width+x]===1){allHair++;if(y/mask.height>shoulder)lowHair++;}
-    s.hairstyle=allHair&&lowHair/allHair>.06?'long':'short';
-    if(landmarks) {
-      const sleeves=[13,14].filter(valid).map(i=>maskAt(mask,Math.max(0,Math.min(.999,landmarks[i].x)),Math.max(0,Math.min(.999,landmarks[i].y))));
-      s.shirt=sleeves.length&&sleeves.filter(v=>v===4).length>sleeves.length/2?'long':'short';
-      if(fullBody) {
-        const y=(landmarks[25].y+landmarks[26].y)/2, x=(landmarks[25].x+landmarks[26].x)/2;
-        s.bottom=y>hip&&y<1&&x>0&&x<1&&maskAt(mask,x,y)===4?'skirt':'pants';
-      }
-      const shoes=fullBody?dominant(data,(x,y)=>y>hip+.65*(1-hip)&&maskAt(mask,x,y)>0):[];if(shoes.length)s.shoe=shoes[0].hex;
-    }
+    Object.assign(s,describePerson(pixels,mask,landmarks,fullBody));
     if(fallback){for(const [key,value]of Object.entries(fallback))if(value)s[key]=value;}
     const lowerNote=fullBody?'下半身也可以改成長裙、長褲、短裙或短褲。':'照片沒有完整下半身，已先用黑色長褲；也可以改成裙子或短褲。';
     return {look:s,note:(fallback?'插畫分割不完整，已依人物區域近似取色，請再確認髮型與上衣。':'已做好人偶初稿！')+lowerNote};

@@ -50,6 +50,7 @@ MediaPipe Tasks Vision 版本固定為 `0.10.22-rc.20250304`。模型由本站�
 維持純靜態網站，無建置步驟。用 `python -m http.server 5180` 開啟本機網站。
 
 `tests/` 的瀏覽器測試需開發環境已有 Playwright（可用 `PLAYWRIGHT_MODULE` 指定套件位置、`BROWSER_EXE` 指定瀏覽器），不影響網站執行：
+- `node tests/person.mjs`：人物判斷（長短髮、袖子、四種下半身併腿／站開、鞋子、膚色、合照選主角），用程式產生的遮罩，不需要瀏覽器。
 - `node tests/smoke.cjs`：範例圖、辨識失敗退回手動、768×1024 與外部請求檢查。
 - `node tests/figure.cjs`：JSON 往返、照片吸色、手拿物封閉實體、CPU 模型與版面。
 - `node tests/exports.cjs`：PNG／GLB／STL／USDZ、七種動物、原有馬賽克／浮雕與施工圖。

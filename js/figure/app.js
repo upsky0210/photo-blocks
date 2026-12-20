@@ -69,13 +69,14 @@ export function initFigure() {
 }
 export async function setFigureSource(canvas,id) {
   if(id===lastSource)return;source=canvas;revision++;lastSource=id;
-  if(working){queued=true;return;}await auto();
+  if(working){queued=true;return;}await auto(null,true);
 }
-async function auto(point) {
+// fresh＝換了新照片：從乾淨的造型開始，不留上一個人的帽子、道具。按「重新辨識」則保留自己選的配件。
+async function auto(point,fresh) {
   if(working||!source)return;working=true;const rev=revision;$('#figureRecognize').disabled=true;$('#figureProgress').hidden=false;
-  try{const {recognize}=await import('./recognize.js');const result=await recognize(source,look,text=>{status(text);$('#figureProgress').textContent=text;},point);if(revision!==rev){status('保留你剛才的調整；可再按重新自動辨識。');return;}if(result){look=result.look;update();status(result.note);}else status('沒有認出來，請自己調整。小動物可以點照片中的動物再試一次。');}
+  try{const {recognize}=await import('./recognize.js');const result=await recognize(source,fresh?{...defaults,kind:look.kind,species:look.species}:look,text=>{status(text);$('#figureProgress').textContent=text;},point);if(revision!==rev){status('保留你剛才的調整；可再按重新自動辨識。');return;}if(result){look=result.look;update();status(result.note);}else status('沒有認出來，請自己調整。小動物可以點照片中的動物再試一次。');}
   catch(error){console.warn('本機辨識未完成',error);if(revision===rev)status('沒有認出來，請自己調整。模型可能載入失敗，可按重新自動辨識。');}
-  finally{working=false;$('#figureRecognize').disabled=false;$('#figureProgress').hidden=true;if(queued){queued=false;auto();}}
+  finally{working=false;$('#figureRecognize').disabled=false;$('#figureProgress').hidden=true;if(queued){queued=false;auto(null,true);}}
 }
 export function showFigure(visible){
   if(visible){$('#figurePhotoSlot').append($('#srcCard'));view.resize();view.start();}
