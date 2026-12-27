@@ -188,6 +188,14 @@
   .figure-color label { display:flex; flex-direction:column; gap:4px; font-size:14px; min-width:0; }
   .figure-color input { width:62px; height:44px; padding:2px; }
   .figure-color button { min-height:44px; padding:6px; box-shadow:2px 2px 0 var(--ink); flex-shrink:0; white-space:nowrap; }
+  .figure-skin { grid-column:1/-1; border:1px solid #c9bfa8; margin:0; padding:2px 6px 6px; }
+  .figure-skin legend { font-size:14px; padding:0 4px; }
+  .skin-note { font-size:12px; color:#6b5f4a; }
+  .skin-row { display:flex; flex-wrap:wrap; gap:3px; }
+  .skin-row + .skin-row { margin-top:6px; }
+  .skin-swatch { width:34px; height:34px; min-height:34px; padding:0; border:2px solid var(--ink); box-shadow:none; }
+  .skin-swatch[aria-pressed="true"] { outline:3px solid #e2554a; outline-offset:2px; }
+  .figure-skin .skin-custom { width:56px; height:34px; padding:1px; margin-left:auto; border:2px dashed var(--ink); background:#fff; }
   .figure-actions { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; }
   .figure-actions button { flex:1 1 120px; }
   #figureStatus { padding:10px; background:#fff6c2; line-height:1.6; }

@@ -1,5 +1,6 @@
 import { rgbToLab, labToRgb, rgbToHex, kmeans } from '../color.js';
 import { describePerson, mainPerson, personCrop } from './person.js';
+import { nearestSkin } from './skin-tones.js';
 
 const root = new URL('../../vendor/mediapipe/',import.meta.url);
 const next = () => new Promise(r=>setTimeout(r,30));
@@ -155,6 +156,7 @@ export async function recognize(canvas,current,progress,point,cpu=false) {
     const fullBody=visibleLowerBody(landmarks);
     Object.assign(s,describePerson(pixels,mask,landmarks,fullBody));
     if(fallback){for(const [key,value]of Object.entries(fallback))if(value)s[key]=value;}
+    s.skin=nearestSkin(s.skin);
     const lowerNote=fullBody?'下半身也可以改成長裙、長褲、短裙或短褲。':'照片沒有完整下半身，已先用黑色長褲；也可以改成裙子或短褲。';
     return {look:s,note:(fallback?'插畫分割不完整，已依人物區域近似取色，請再確認髮型與上衣。':'已做好人偶初稿！')+lowerNote};
   } catch(error) {

@@ -1,6 +1,7 @@
 import { choices, defaults, sanitize, npcLook } from './model.js';
 import { FigureView } from './view.js';
 import { HOLD_GROUPS } from './hold-items.js';
+import { SKIN_REAL, SKIN_FANTASY } from './skin-tones.js';
 
 const $=s=>document.querySelector(s);
 const colorLabels={skin:'膚色',hair:'髮色',top:'上衣顏色',sleeve:'疊穿袖子',pants:'下半身顏色',shoe:'鞋子',accent:'配件',main:'主色',second:'第二色',third:'第三色'};
@@ -12,6 +13,7 @@ function update(){
   view?.update(look);
   for(const e of document.querySelectorAll('[data-look]')){const key=e.dataset.look;if(e.type==='checkbox')e.checked=look[key];else e.value=look[key];}
   for(const e of document.querySelectorAll('[data-person]'))e.hidden=look.kind!=='person';
+  for(const e of document.querySelectorAll('[data-skin]'))e.setAttribute('aria-pressed',String(e.dataset.skin===look.skin));
   for(const e of document.querySelectorAll('[data-animal]'))e.hidden=look.kind!=='animal';
   $('#glassesAdjust').hidden=look.kind!=='person'||!look.glasses;
   $('#glassesYOut').textContent=look.glassesY===0?'標準位置':look.glassesY>0?'往上':'往下';
@@ -25,7 +27,10 @@ const option=([v,l])=>`<option value="${v}">${l}</option>`;
 // 手拿物很多，分組顯示；分組以外的（直笛、球拍…）放在「音樂美術、羽球」。
 function holdOptions(key){const grouped=new Set(HOLD_GROUPS.flatMap(([,keys])=>keys)),rest=Object.entries(choices[key]).filter(([v])=>!grouped.has(v));return option(rest.shift())+`<optgroup label="音樂、美術、羽球">${rest.map(option).join('')}</optgroup>`+HOLD_GROUPS.map(([name,keys])=>`<optgroup label="${name}">${keys.map(k=>option([k,choices[key][k]])).join('')}</optgroup>`).join('');}
 function select(key){return `<label class="figure-field">${labels[key]}<select data-look="${key}" aria-label="${labels[key]}">${key.startsWith('hold')?holdOptions(key):Object.entries(choices[key]).map(option).join('')}</select></label>`;}
-function colors(keys){return keys.map(k=>`<div class="figure-color"><label>${colorLabels[k]} <input type="color" data-look="${k}" aria-label="${colorLabels[k]}"></label><button type="button" data-pick="${k}" aria-label="從照片吸取${colorLabels[k]}">吸色</button></div>`).join('');}
+// 膚色：第一排真實膚色；第二排是刻意選的奇幻膚色，最後一格是自訂調色盤。
+const swatches=list=>list.map(([hex,name])=>`<button type="button" class="skin-swatch" data-skin="${hex}" style="background:${hex}" aria-pressed="false" aria-label="${name}" title="${name}"></button>`).join('');
+function skinBlock(){return `<fieldset class="figure-skin"><legend>膚色<span class="skin-note">　第二排：🧪 奇幻造型</span></legend><div class="skin-row" role="group" aria-label="真實膚色">${swatches(SKIN_REAL)}</div><div class="skin-row" role="group" aria-label="奇幻膚色">${swatches(SKIN_FANTASY)}<input type="color" class="skin-custom" data-look="skin" aria-label="自訂膚色" title="自訂顏色"></div></fieldset>`;}
+function colors(keys){return keys.map(k=>k==='skin'?skinBlock():`<div class="figure-color"><label>${colorLabels[k]} <input type="color" data-look="${k}" aria-label="${colorLabels[k]}"></label><button type="button" data-pick="${k}" aria-label="從照片吸取${colorLabels[k]}">吸色</button></div>`).join('');}
 export function initFigure() {
   $('#figurePanel').innerHTML=`<h2>人偶工作台</h2>
     <nav class="figure-section-tabs" role="tablist" aria-label="人偶調整分類">${Object.entries({photo:'照片',clothes:'服裝',head:'造型',props:'配件',colors:'配色',export:'匯出'}).map(([key,label])=>`<button type="button" role="tab" data-figure-section-button="${key}" aria-controls="figureSection-${key}">${label}</button>`).join('')}</nav>
@@ -45,6 +50,7 @@ export function initFigure() {
   view=new FigureView($('#figureViewport'));update();
   const changeLook=e=>{const key=e.target.dataset.look;if(!key)return;revision++;look[key]=e.target.type==='checkbox'?e.target.checked:e.target.type==='range'?Number(e.target.value):e.target.value;update();};
   $('#figurePanel').addEventListener('change',changeLook);
+  $('#figurePanel').addEventListener('click',e=>{const b=e.target.closest('[data-skin]');if(!b)return;revision++;look.skin=b.dataset.skin;update();});
   $('#figurePanel').addEventListener('input',e=>{if(e.target.type==='range')changeLook(e);});
   $('#glassesAlign').onclick=()=>{revision++;look.glassesY=0;update();};
   $('#figurePanel').addEventListener('click',async e=>{
@@ -61,7 +67,7 @@ export function initFigure() {
     }catch(error){status(`匯出失敗：${error.message}`);}finally{button.disabled=false;}
   });
   $('#figureRecognize').onclick=()=>auto();
-  $('#figureRandom').onclick=()=>{revision++;for(const key of ['hairstyle','hat','shirt','bottom','expression','pattern','species','holdL','holdR']){const values=Object.keys(choices[key]);look[key]=values[Math.floor(Math.random()*values.length)];}for(const key of Object.keys(colorLabels))look[key]='#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0');update();status('新的搭配！還可以繼續改。');};
+  $('#figureRandom').onclick=()=>{revision++;for(const key of ['hairstyle','hat','shirt','bottom','expression','pattern','species','holdL','holdR']){const values=Object.keys(choices[key]);look[key]=values[Math.floor(Math.random()*values.length)];}for(const key of Object.keys(colorLabels))look[key]='#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0');look.skin=SKIN_REAL[Math.floor(Math.random()*SKIN_REAL.length)][0];update();status('新的搭配！還可以繼續改。');};
   $('#figureOpen').onclick=()=>$('#figureFile').click();
   $('#figureFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>100000)throw Error('角色檔太大');const json=JSON.parse(await file.text());if(json.format!=='photo-blocks-figure'||json.version!==1)throw Error('不是支援的角色檔');const next=sanitize(json.look);revision++;look=next;$('#figureName').value=typeof json.name==='string'?json.name.slice(0,30):'';update();status('已開啟角色，可以繼續修改。');}catch(error){status(`無法開啟：${error.message}`);}};
   $('#thumb').addEventListener('click',e=>{
