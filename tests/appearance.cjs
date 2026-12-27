@@ -10,7 +10,7 @@ const faceData=[];for(const expression of Object.keys(choices.expression)){const
 const torso=new T.Box3(new T.Vector3(-.23,.7,-.13),new T.Vector3(.23,1.3,.13));
 for(const item of Object.keys(choices.holdR).filter(k=>k!=='none')){
  const look={...defaults,glasses:true,holdL:item,holdR:item};const figure=createFigure(look);figure.updateMatrixWorld(true);const props=[];figure.traverse(o=>{if(o.name==='手拿物_'+item)props.push(o);});const clear=props.every(o=>!new T.Box3().setFromObject(o).intersectsBox(torso));
- const base=new T.Mesh(new T.BoxGeometry(1.7,.16,1.7),new T.MeshLambertMaterial());base.position.y=-.08;const root=new T.Group();root.add(base,figure);const geo=buildFigureSolid(root);out.push({item,clear,triangles:geo.attributes.position.count/3,mirrored:props[0].rotation.z>0&&props[1].rotation.z<0});
+ const base=new T.Mesh(new T.BoxGeometry(1.7,.16,1.7),new T.MeshLambertMaterial());base.position.y=-.08;const root=new T.Group();root.add(base,figure);const geo=buildFigureSolid(root);out.push({item,clear,triangles:geo.attributes.position.count/3,mirrored:(props[0].rotation.z>0&&props[1].rotation.z<0)||(['pencil','ruler','book','triangle','eraser','globe','magnifier','tablet','broom','dustpan','mop','basketball','soccer','volleyball','glove','jumprope','pingpong','bottle'].includes(item)&&props[0].position.x<0&&props[1].position.x>0)});
 }
 return {out,expressions:new Set(faceData).size,clamped:sanitize({...defaults,glassesY:99}).glassesY,old:sanitize({glasses:true}).glassesY};});
 assert.equal(results.expressions,8);assert.equal(results.clamped,.08);assert.equal(results.old,0);assert(results.out.every(r=>r.clear&&r.mirrored&&r.triangles>0),JSON.stringify(results));console.log('眼鏡調整與 JSON、八種表情、左右道具不穿身、封閉實體：通過',JSON.stringify(results.out));

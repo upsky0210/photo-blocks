@@ -3,6 +3,7 @@ import { makeBlockNPC, canvasTex, NPC_FACES, faceDrawer } from './blocks.js';
 import { makeCat, makeHamster, makeTurtle, makeGlider } from './campus-animals.js';
 import { makeBird } from './bird.js';
 import { PAPER_FACE } from './faces.js';
+import { HOLD_NAMES } from './hold-items.js';
 
 export const choices = {
   kind: { person: '人', animal: '小動物' },
@@ -11,7 +12,7 @@ export const choices = {
   hat: { none: '沒有', cap: '棒球帽', beret: '貝雷帽', beanie: '毛線帽' },
   shirt: { short: '短袖', long: '長袖', layered: '背心疊穿長袖', collar: '有領上衣', tie: '領帶', hoodie: '連帽外套', sleeveless: '無袖' },
   bottom: { pants: '長褲', skirt: '長裙', shortSkirt: '短裙', shorts: '短褲' },
-  holdL: { none: '沒有', recorder: '直笛', racket: '球拍', shuttle: '羽毛球', brush: '水彩筆' },
+  holdL: { none: '沒有', recorder: '直笛', racket: '球拍', shuttle: '羽毛球', brush: '水彩筆', ...HOLD_NAMES },
   expression: Object.fromEntries(NPC_FACES.map((k,i) => [k,['平常','眨眼','開心笑','眨眼吐舌','驚訝','難過','想睡','吐舌頭'][i]])),
   pattern: { solid: '純色', tabby: '虎斑', patches: '色塊（三花）', spots: '斑點' }
 };

@@ -1,6 +1,7 @@
 // 從 xikou-3d-campus 的 js/blocks.js（commit 8cf2eb3）複製並改為獨立方塊風。
 import * as THREE from "three";
 import { drawPaperFace } from './faces.js';
+import { buildHoldItem } from './hold-items.js';
 const BLOCKY = true;
 function rng(seed) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -193,6 +194,8 @@ export function makeBlockNPC(look) {
   const armL = arm(-1), armR = arm(1);
   // 手上拿的東西（holdL 左手、holdR 右手）：直笛、羽球拍、羽毛球
   const holdItem = (armP, kind, side) => {
+    const extra = buildHoldItem(kind, side);   // 文具、教具、掃具、運動用品（hold-items.js）
+    if (extra) { armP.add(extra); box(armP, 0.12, 0.09, 0.14, skin, 0, -0.62, -0.1).name = '握持手掌'; return; }
     const rg = new THREE.Group(); rg.name = `手拿物_${kind}`; armP.add(rg);
     // 左右手向外微斜，並放在手掌前方；道具上端不會插進上衣。
     rg.position.set(side * 0.025, -0.61, -0.19);

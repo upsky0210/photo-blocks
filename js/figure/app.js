@@ -1,5 +1,6 @@
 import { choices, defaults, sanitize, npcLook } from './model.js';
 import { FigureView } from './view.js';
+import { HOLD_GROUPS } from './hold-items.js';
 
 const $=s=>document.querySelector(s);
 const colorLabels={skin:'膚色',hair:'髮色',top:'上衣顏色',sleeve:'疊穿袖子',pants:'下半身顏色',shoe:'鞋子',accent:'配件',main:'主色',second:'第二色',third:'第三色'};
@@ -20,7 +21,10 @@ function setSection(section){
   for(const button of document.querySelectorAll('[data-figure-section-button]')){const selected=button.dataset.figureSectionButton===section;button.classList.toggle('on',selected);button.setAttribute('aria-selected',String(selected));}
 }
 
-function select(key){return `<label class="figure-field">${labels[key]}<select data-look="${key}" aria-label="${labels[key]}">${Object.entries(choices[key]).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>`;}
+const option=([v,l])=>`<option value="${v}">${l}</option>`;
+// 手拿物很多，分組顯示；分組以外的（直笛、球拍…）放在「音樂美術、羽球」。
+function holdOptions(key){const grouped=new Set(HOLD_GROUPS.flatMap(([,keys])=>keys)),rest=Object.entries(choices[key]).filter(([v])=>!grouped.has(v));return option(rest.shift())+`<optgroup label="音樂、美術、羽球">${rest.map(option).join('')}</optgroup>`+HOLD_GROUPS.map(([name,keys])=>`<optgroup label="${name}">${keys.map(k=>option([k,choices[key][k]])).join('')}</optgroup>`).join('');}
+function select(key){return `<label class="figure-field">${labels[key]}<select data-look="${key}" aria-label="${labels[key]}">${key.startsWith('hold')?holdOptions(key):Object.entries(choices[key]).map(option).join('')}</select></label>`;}
 function colors(keys){return keys.map(k=>`<div class="figure-color"><label>${colorLabels[k]} <input type="color" data-look="${k}" aria-label="${colorLabels[k]}"></label><button type="button" data-pick="${k}" aria-label="從照片吸取${colorLabels[k]}">吸色</button></div>`).join('');}
 export function initFigure() {
   $('#figurePanel').innerHTML=`<h2>人偶工作台</h2>
