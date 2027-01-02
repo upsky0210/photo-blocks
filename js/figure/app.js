@@ -2,6 +2,7 @@ import { choices, defaults, sanitize, npcLook } from './model.js';
 import { FigureView } from './view.js';
 import { HOLD_GROUPS } from './hold-items.js';
 import { SKIN_REAL, SKIN_FANTASY } from './skin-tones.js';
+import { addFigureToPng, readFigureFromPng, isPng } from './png-card.js';
 
 const $=s=>document.querySelector(s);
 const colorLabels={skin:'膚色',hair:'髮色',top:'上衣顏色',sleeve:'疊穿袖子',pants:'下半身顏色',shoe:'鞋子',accent:'配件',main:'主色',second:'第二色',third:'第三色'};
@@ -41,7 +42,7 @@ export function initFigure() {
       <section id="figureSection-head" data-figure-section="head" role="tabpanel" hidden><div data-person class="figure-fields">${['hairstyle','hat'].map(select).join('')}</div>${select('expression')}</section>
       <section id="figureSection-props" data-figure-section="props" role="tabpanel" hidden><div data-person><div class="figure-fields">${['holdL','holdR'].map(select).join('')}</div><fieldset class="figure-accessories"><legend>配件</legend>${Object.entries({scarf:'圍巾',bag:'背包',whistle:'哨子',glasses:'眼鏡'}).map(([k,l])=>`<label class="figure-check"><input type="checkbox" data-look="${k}">${l}</label>`).join('')}</fieldset><div id="glassesAdjust" hidden><label class="figure-field">眼鏡上下位置<input type="range" data-look="glassesY" min="-0.08" max="0.08" step="0.005" aria-label="眼鏡上下位置"><span class="small"><output id="glassesYOut">標準位置</output></span></label><button type="button" id="glassesAlign">對齊眼睛</button></div></div><p data-animal class="small" hidden>小動物可以在「造型」選表情，在「配色」改毛色。</p></section>
       <section id="figureSection-colors" data-figure-section="colors" role="tabpanel" hidden><div id="personColors" data-person class="figure-colors">${colors(['skin','hair','sleeve','shoe','accent'])}</div><div id="animalColors" data-animal class="figure-colors" hidden>${colors(['main','second','third'])}</div><p class="small">上衣與下半身的顏色在「服裝」。按吸色會切到照片，點完會回到原來的分類。</p></section>
-      <section id="figureSection-export" data-figure-section="export" role="tabpanel" hidden><label class="figure-field">名字或暱稱（選填）<input id="figureName" maxlength="30" placeholder="我的方塊人偶"></label><div class="figure-actions">${['png','glb','stl','usdz','json'].map((k,i)=>`<button type="button" data-figure-export="${k}">${['角色卡 PNG','GLB 模型','STL 列印','USDZ／AR','儲存 JSON'][i]}</button>`).join('')}<button type="button" id="figureOpen">開啟 JSON</button></div><input type="file" id="figureFile" accept="application/json,.json" hidden><a id="figureAR" class="btn" rel="ar" hidden><img alt="">用 AR 擺在桌上看</a><p class="small">JSON 不含照片，可重新開啟修改。STL 最長邊 100 mm，會合成封閉實體並補強。</p></section>
+      <section id="figureSection-export" data-figure-section="export" role="tabpanel" hidden><label class="figure-field">名字或暱稱（選填）<input id="figureName" maxlength="30" placeholder="我的方塊人偶"></label><div class="figure-actions">${['png','glb','stl','usdz','json'].map((k,i)=>`<button type="button" data-figure-export="${k}">${['角色卡 PNG','GLB 模型','STL 列印','USDZ／AR','儲存 JSON'][i]}</button>`).join('')}<button type="button" id="figureOpen">開啟檔案</button></div><input type="file" id="figureFile" accept="application/json,.json,image/png,.png" hidden><a id="figureAR" class="btn" rel="ar" hidden><img alt="">用 AR 擺在桌上看</a><p class="small">PNG、JSON 不含照片，可匯入 3D 校園或重新開啟。STL 最長邊 100 mm，會合成封閉實體並補強。</p></section>
     </div>
     <p id="figureStatus" role="status" aria-live="polite">可以先調整，也可以自動辨識照片。</p>`;
   $('#figurePanel').addEventListener('click',e=>{const section=e.target.closest('[data-figure-section-button]')?.dataset.figureSectionButton;if(section)setSection(section);});
@@ -61,15 +62,17 @@ export function initFigure() {
     try {
       const name=$('#figureName').value.trim(),filename=(name||'我的方塊人偶').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');
       status(kind==='stl'?'正在合成並驗證封閉實體…':'正在準備匯出…');await new Promise(r=>setTimeout(r,40));
-      const blob=kind==='json'?new Blob([JSON.stringify({format:'photo-blocks-figure',version:1,name,look,npcLook:look.kind==='person'?npcLook(look):undefined},null,2)],{type:'application/json'}):await view.export(kind,name);
-      if(!blob)throw Error('無法產生檔案');download(blob,`${filename}.${kind}`);status('已匯出！');
+      const data={format:'photo-blocks-figure',version:1,name,look,npcLook:look.kind==='person'?npcLook(look):undefined};
+      let blob=kind==='json'?new Blob([JSON.stringify(data,null,2)],{type:'application/json'}):await view.export(kind,name);
+      if(blob&&kind==='png')blob=await addFigureToPng(blob,data);   // 角色卡裡藏一份角色檔，校園也能匯入
+      if(!blob)throw Error('無法產生檔案');download(blob,`${filename}.${kind}`);status(kind==='png'||kind==='json'?'已匯出！這個檔案可以匯入 3D 溪口校園，也能按「開啟」回來修改。':'已匯出！');
       if(kind==='usdz'){const a=$('#figureAR');if(a.dataset.url)URL.revokeObjectURL(a.dataset.url);a.href=URL.createObjectURL(blob);a.dataset.url=a.href;a.hidden=false;}
     }catch(error){status(`匯出失敗：${error.message}`);}finally{button.disabled=false;}
   });
   $('#figureRecognize').onclick=()=>auto();
   $('#figureRandom').onclick=()=>{revision++;for(const key of ['hairstyle','hat','shirt','bottom','expression','pattern','species','holdL','holdR']){const values=Object.keys(choices[key]);look[key]=values[Math.floor(Math.random()*values.length)];}for(const key of Object.keys(colorLabels))look[key]='#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0');look.skin=SKIN_REAL[Math.floor(Math.random()*SKIN_REAL.length)][0];update();status('新的搭配！還可以繼續改。');};
   $('#figureOpen').onclick=()=>$('#figureFile').click();
-  $('#figureFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>100000)throw Error('角色檔太大');const json=JSON.parse(await file.text());if(json.format!=='photo-blocks-figure'||json.version!==1)throw Error('不是支援的角色檔');const next=sanitize(json.look);revision++;look=next;$('#figureName').value=typeof json.name==='string'?json.name.slice(0,30):'';update();status('已開啟角色，可以繼續修改。');}catch(error){status(`無法開啟：${error.message}`);}};
+  $('#figureFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const bytes=new Uint8Array(await file.arrayBuffer());if(file.size>(isPng(bytes)?10e6:100000))throw Error('角色檔太大');const json=isPng(bytes)?readFigureFromPng(bytes):JSON.parse(new TextDecoder().decode(bytes));if(!json)throw Error('這張圖片沒有角色資料，請用這裡按「角色卡 PNG」下載的圖');if(json.format!=='photo-blocks-figure'||json.version!==1)throw Error('不是支援的角色檔');const next=sanitize(json.look);revision++;look=next;$('#figureName').value=typeof json.name==='string'?json.name.slice(0,30):'';update();status('已開啟角色，可以繼續修改。');}catch(error){status(`無法開啟：${error.message}`);}};
   $('#thumb').addEventListener('click',e=>{
     if(!source)return;const r=e.target.getBoundingClientRect(),x=Math.min(source.width-1,Math.floor((e.clientX-r.left)/r.width*source.width)),y=Math.min(source.height-1,Math.floor((e.clientY-r.top)/r.height*source.height));
     if(pick){const rgb=source.getContext('2d').getImageData(x,y,1,1).data;look[pick]='#'+[...rgb].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');revision++;pick=null;$('#thumb').style.cursor='';$('#figurePickHint').textContent='顏色已套用！可以再按其他部位的吸色。';update();setSection(pickSection);}

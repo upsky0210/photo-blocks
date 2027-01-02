@@ -123,3 +123,5 @@ python -m http.server 5180
 - MediaPipe 模型比較大：**切到「方塊人偶」分頁才載入**，載入時顯示進度，載過之後要讓瀏覽器快取。iPad Safari 一定要能跑，GPU 不行時改用 CPU。
 - 測試照片不能用真人：用網路上授權清楚的圖片，或用程式產生的圖片測流程。人物辨識的準確度，請使用者在真的 iPad 上測。
 - 做完更新 README.md 的功能說明，並在這份 AGENTS.md 把這一節改成「已完成」，記下還沒測到的地方。
+
+2027-01-02 角色卡 PNG 可匯入：學生把「角色卡 PNG」拖到 3D 校園匯入視窗讀不到（校園原本只收 JSON）。`js/figure/png-card.js` 把角色檔 JSON 放進 PNG 的 tEXt 區塊（關鍵字 photo-blocks-figure，base64），「開啟檔案」也能讀 PNG。3D 溪口校園 `site/js/png-card.js` 是同一份，兩邊一起改。舊的角色卡（這天以前下載的）沒有資料，要重新下載。
